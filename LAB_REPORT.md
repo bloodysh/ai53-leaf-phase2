@@ -6,7 +6,7 @@ At each milestone, copy the observed results under **Checkpoint**, then answer t
 
 ### Checkpoint 1 · Evidence
 
-- GitHub repository URL: REPO_URL_PENDING
+- GitHub repository URL: https://github.com/bloodysh/ai53-leaf-phase2
 - Expected model version: `phase1-reference-v1`
 - Three class labels: `angular_leaf_spot`, `bean_rust`, `healthy`
 - First pushed commit SHA: `770f4d3c4d50ff2d0604ab05dcc77f547fa5eb61`
@@ -34,37 +34,43 @@ Answer: `/health` only shows that the web process is running and answering HTTP 
 
 ### Checkpoint 3 · Evidence
 
-- Local branch:
-- Local commit SHA:
-- Local API test count:
-- Actions run source (`main`, `PULL REQUEST` or `UNAVAILABLE`):
-- Actions run URL:
-- `tests` job status:
-- `docker-build` job status:
+- Local branch: `main`
+- Local commit SHA: `87cb5b62697ad671407f0d7408d182c36d83ff5a`
+- Local API test count: 7 passed
+- Actions run source (`main`, `PULL REQUEST` or `UNAVAILABLE`): `main`
+- Actions run URL: https://github.com/bloodysh/ai53-leaf-phase2/actions/runs/46646604838
+- `tests` job status: `PASS`
+- `docker-build` job status: `PASS`
 - Container smoke result or first failed CI step:
+
+```text
+PASS GET /ready (model_version=phase1-reference-v1)
+PASS GET /health
+PASS POST /predict (label=angular_leaf_spot, model_version=phase1-reference-v1)
+```
 
 For the two job statuses, use `PASS`, `FAIL`, `PENDING`, `SKIPPED`, `CANCELLED` or `UNAVAILABLE`. Use `SKIPPED` when Actions shows that a job was skipped. Use `UNAVAILABLE` for missing CI evidence.
 
 ### Question 3 · Explanation
 
-Answer:
+Answer: `needs: tests` makes the `docker-build` job depend on the `tests` job: it only starts after `tests` finishes successfully, and it is skipped if the tests fail. So we never spend time building, starting and smoke-testing an image of code that is already known to be broken. The pull request run tests a temporary trial merge of `ci-checks` into the `main` of that moment, not the commit that really ends up on `main`. After merging, the merge commit is a new SHA, and `main` may also have received other changes in the meantime. Checking the push run on `main` confirms that this exact SHA, the one we will stage and deploy, passed both the tests and the Docker build and smoke check.
 
 ## Milestone 4 · Verify a staging release
 
 ### Checkpoint 4 · Evidence
 
-- Mode (`RENDER` or `LOCAL`):
-- Target URL:
-- Tested commit SHA:
-- Expected model version from Checkpoint 1:
-- Observed model version from `/ready` (`UNAVAILABLE` if it returned none):
-- Smoke check result (`PASS` or `FAIL`):
-- First error, if any:
-- Earlier Render attempt, if switching to local (URL if available and reason for switching):
+- Mode (`RENDER` or `LOCAL`): `LOCAL`
+- Target URL: http://127.0.0.1:8000
+- Tested commit SHA: `87cb5b62697ad671407f0d7408d182c36d83ff5a`
+- Expected model version from Checkpoint 1: `phase1-reference-v1`
+- Observed model version from `/ready` (`UNAVAILABLE` if it returned none): `phase1-reference-v1`
+- Smoke check result (`PASS` or `FAIL`): `PASS`
+- First error, if any: none
+- Earlier Render attempt, if switching to local (URL if available and reason for switching): none, local staging was chosen directly
 
 ### Question 4 · Explanation
 
-Answer:
+Answer: No, I would not approve it. A 200 from `/health` only proves that the process is up; it says nothing about which model is serving. An unexpected `model_version` means users would get predictions from a model that was not the one tested and approved, so the release does not match what we validated. First I would check what was actually deployed: compare the deployed commit SHA with the one recorded in Checkpoint 3, then check which model artifact is inside that build (the `model/bean-cnn.onnx` file and its metadata in that commit, and whether the Docker image was built from the right commit or from a stale cache or older image). I would also look at `/ready` and the startup logs to confirm which version was loaded. Then I would redeploy the correct SHA, or roll back, and rerun the smoke check before approving.
 
 ## Milestone 5 · Compare input distributions
 
