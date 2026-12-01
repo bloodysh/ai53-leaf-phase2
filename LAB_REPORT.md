@@ -6,25 +6,29 @@ At each milestone, copy the observed results under **Checkpoint**, then answer t
 
 ### Checkpoint 1 · Evidence
 
-- GitHub repository URL:
-- Expected model version:
-- Three class labels:
-- First pushed commit SHA:
+- GitHub repository URL: REPO_URL_PENDING
+- Expected model version: `phase1-reference-v1`
+- Three class labels: `angular_leaf_spot`, `bean_rust`, `healthy`
+- First pushed commit SHA: `770f4d3c4d50ff2d0604ab05dcc77f547fa5eb61`
 
 ### Question 1 · Explanation
 
-Answer:
+Answer: The model version (`phase1-reference-v1`) identifies the trained artifact itself: which weights, training run and label set are inside `model/bean-cnn.onnx`. It is stored in the ONNX metadata, so the running API can report exactly which model produced a prediction. The Git SHA identifies one exact snapshot of the whole project at a point in time: the code, configuration, Dockerfile, data samples and the model file as committed. The two are complementary. The model version says *which model*, while the SHA says *which complete release* (code + model + environment) is being built, tested and deployed, so any result can be traced back to the exact files that produced it.
 
 ## Milestone 2 · Serve predictions with FastAPI
 
 ### Checkpoint 2 · Evidence
 
-- Final API test count after TODO 1:
+- Final API test count after TODO 1: 7 passed
 - Browser prediction JSON for `data/current/leaf-01.jpg` (`UNAVAILABLE` and the error shown if the page gives no prediction):
+
+```json
+{"label":"angular_leaf_spot","confidence":0.5016347169876099,"model_version":"phase1-reference-v1"}
+```
 
 ### Question 2 · Explanation
 
-Answer:
+Answer: `/health` only shows that the web process is running and answering HTTP requests; it returns `ok` even if the model failed to load. `/ready` checks that the model artifact was actually loaded at startup (`app.state.model` is not `None`) and returns its `model_version`, otherwise it answers 503. That makes `/ready` the right check before sending traffic (Render uses it as the health check path). The model version is part of every prediction response so each result can be traced to the exact model that produced it. This lets us detect a wrong or stale model after a deployment, compare results across versions, and audit or debug individual predictions later.
 
 ## Milestone 3 · Run tests and build in GitHub Actions
 
