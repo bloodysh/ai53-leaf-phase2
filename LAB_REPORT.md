@@ -80,11 +80,17 @@ Fill each row from its own `summary.json`. Use the file from the CURRENT report 
 
 | Batch | Reference mean (`reference_mean`) | Batch mean (`current_mean`) | Method | Score | Threshold | Result (`DRIFT` or `NO DRIFT`) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `CURRENT` | | | | | | |
-| `SHIFTED` | | | | | | |
+| `CURRENT` | 0.4724440528104574 | 0.47574189751633994 | K-S p_value | 0.8079631540901643 | 0.05 | NO DRIFT |
+| `SHIFTED` | 0.4724440528104574 | 0.16466240836601304 | K-S p_value | 1.6911233892144742e-17 | 0.05 | DRIFT |
 
-- Final full test count:
+- Final full test count: 9 passed
 
 ### Question 5 · Explanation
 
-Answer:
+Answer: Evidently compares the brightness of each batch with the reference using a Kolmogorov–Smirnov test and flags drift when the p-value is at or below the 0.05 threshold. For CURRENT the p-value is 0.808, far above 0.05: the two brightness distributions are statistically compatible (means 0.476 vs 0.472), so the result is NO DRIFT. For SHIFTED the p-value is about 1.7e-17, far below 0.05: it is practically impossible for this batch to come from the reference distribution (mean brightness fell from 0.472 to 0.165), so the result is DRIFT. In real life such a shift could come from photos taken in poor light (early morning, evening, shade or indoors), a new phone or camera with different exposure settings, a change in the image pipeline (compression, auto-exposure), or a dirty lens. Drift only tells us that the *inputs* changed, not whether the predictions are still right. The model still returns a label and a confidence for dark images, and confidence is not the same as being correct. To measure accuracy we need the true labels for recent images (for example from an expert checking a sample) and compare them with the predictions.
+
+### Milestone 5.5 · Team decision (draft for team discussion)
+
+- CURRENT (p = 0.808, NO DRIFT): **MONITOR**. Incoming photos match the reference brightness, so there is no reason to act. Next step: keep running the same comparison on each new batch.
+- SHIFTED (p ≈ 1.7e-17, DRIFT, mean brightness 0.472 → 0.165): **REPAIR**. The cause is known and on the input side (darkened photos, i.e. poor lighting), so first fix the cause: improve capture conditions or guidance for users, or add a brightness check that rejects or warns on too-dark photos. Then label a sample of recent images to measure accuracy. Retrain (for example with brightness augmentation) only if dark photos are expected to stay and accuracy on labeled dark images is too low.
+- Extra case (lower accuracy on recent labeled images after a repair, another model version available): first evaluate the other version offline on the same recent labeled images and on the original test set. If it is clearly better on recent data and not worse on the original data, switch versions; retraining is slower and is the right choice if no existing version handles the new data well. In staging, check that `/ready` and `/predict` report the new expected `model_version`, that the deployed SHA matches the CI-tested commit, that the smoke check passes, and compare its predictions on a labeled sample before approving.
